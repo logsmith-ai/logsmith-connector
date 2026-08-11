@@ -66,3 +66,18 @@ jobs:
           helm template logsmith-connector charts/logsmith-connector \
             --set server=tunnel.logsmith.ai:8443 \
             --set token=dummy-token > /dev/null
+
+  installer:
+    name: Installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: bash -n install.sh scripts/install_test.sh
+      - run: bash scripts/install_test.sh
+      - run: shellcheck install.sh scripts/install_test.sh
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: check
