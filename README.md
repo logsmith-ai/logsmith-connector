@@ -41,16 +41,14 @@ For Linux `amd64` and `arm64` hosts running systemd, download the stable
 installer asset from the latest GitHub Release and run it as root:
 
 ```bash
-curl -fsSLO https://github.com/logsmith-ai/logsmith-connector/releases/latest/download/install.sh
-sudo bash install.sh \
-  --server tunnel.logsmith.ai:8443 \
-  --token <enrollment-token>
+(umask 077; tmp="$(mktemp)" || exit; trap 'rm -f -- "$tmp"' EXIT; curl --proto '=https' --proto-redir '=https' -fsSLo "$tmp" https://github.com/logsmith-ai/logsmith-connector/releases/latest/download/install.sh && sudo bash "$tmp" --server 'tunnel.logsmith.ai:8443' --token '<enrollment-token>')
 ```
 
 The installer resolves the latest stable release, downloads the matching
 archive, and verifies it against that release's `checksums.txt` before
-installing and starting `logsmith-connector.service`. Re-run the same command
-to upgrade the connector or re-enroll it with a new server or token.
+installing and starting `logsmith-connector.service`. The bootstrap removes its
+mode-restricted temporary script on exit. Re-run the same command to upgrade the
+connector or re-enroll it with a new server or token.
 
 ### Helm (Kubernetes)
 
