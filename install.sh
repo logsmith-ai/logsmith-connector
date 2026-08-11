@@ -73,6 +73,80 @@ require_command() {
   fi
 }
 
+is_root() {
+  ((EUID == 0))
+}
+
+require_active_systemd() {
+  local state
+
+  state="$(systemctl is-system-running 2>/dev/null)" || true
+  case "$state" in
+    running | degraded)
+      ;;
+    *)
+      die "systemd is not running (state: ${state:-unknown})"
+      return 1
+      ;;
+  esac
+}
+
+curl_https() {
+  curl --proto '=https' --proto-redir '=https' "$@"
+}
+
+release_tag_from_url() {
+  local url="${1%/}"
+  local prefix='https://github.com/logsmith-ai/logsmith-connector/releases/tag/'
+  local tag
+
+  if [[ "$url" != "$prefix"* ]]; then
+    die "latest release redirected to an unexpected URL: $1"
+    return 1
+  fi
+
+  tag="${url#"$prefix"}"
+  if [[ ! "$tag" =~ ^v?[0-9][0-9A-Za-z._+-]*$ ]]; then
+    die "latest release URL does not contain a valid stable tag: $1"
+    return 1
+  fi
+
+  printf '%s\n' "$tag"
+}
+
+validate_service_account() {
+  local uid
+  local groups
+
+  uid="$(id -u logsmith-connector)" || {
+    die "could not determine the logsmith-connector UID"
+    return 1
+  }
+  if [[ ! "$uid" =~ ^[0-9]+$ || "$uid" == 0 ]]; then
+    die "existing logsmith-connector account must have a nonzero UID"
+    return 1
+  fi
+
+  groups="$(id -Gn logsmith-connector)" || {
+    die "could not determine the logsmith-connector groups"
+    return 1
+  }
+  if [[ " $groups " != *" logsmith-connector "* ]]; then
+    die "existing logsmith-connector account must belong to the logsmith-connector group"
+    return 1
+  fi
+}
+
+ensure_service_account() {
+  if id -u logsmith-connector >/dev/null 2>&1; then
+    validate_service_account
+    return
+  fi
+
+  useradd --system --user-group --no-create-home \
+    --home-dir /nonexistent --shell /usr/sbin/nologin logsmith-connector
+}
+
 select_checksum_line() {
   local checksums_file="$1"
   local expected_archive="$2"
@@ -173,27 +247,30 @@ main() {
     die "--token must not contain CR or LF characters"
     return 1
   fi
-  if ((EUID != 0)); then
+  if ! is_root; then
     die "this installer must run as root"
     return 1
   fi
 
-  for command in curl tar sha256sum install useradd systemctl; do
+  for command in curl tar sha256sum install useradd systemctl id; do
     require_command "$command"
   done
 
+  if ! require_active_systemd; then
+    return 1
+  fi
+
+  if id -u logsmith-connector >/dev/null 2>&1; then
+    validate_service_account
+  fi
+
   latest_url="$(
-    curl --fail --silent --show-error --location \
+    curl_https --fail --silent --show-error --location \
       --output /dev/null \
       --write-out '%{url_effective}' \
       https://github.com/logsmith-ai/logsmith-connector/releases/latest
   )"
-  latest_url="${latest_url%/}"
-  tag="${latest_url##*/}"
-  if [[ -z "$tag" || "$tag" == latest ]]; then
-    die "could not determine the latest stable release tag"
-    return 1
-  fi
+  tag="$(release_tag_from_url "$latest_url")"
 
   arch="$(normalize_arch "$(uname -m)")"
   archive="$(archive_name "$tag" "$arch")"
@@ -206,9 +283,9 @@ main() {
   checksums_path="$temp_dir/checksums.txt"
   checksum_path="$temp_dir/$archive.sha256"
 
-  curl --fail --silent --show-error --location \
+  curl_https --fail --silent --show-error --location \
     --output "$archive_path" "$release_url/$archive"
-  curl --fail --silent --show-error --location \
+  curl_https --fail --silent --show-error --location \
     --output "$checksums_path" "$release_url/checksums.txt"
 
   select_checksum_line "$checksums_path" "$archive" >"$checksum_path"
@@ -226,10 +303,7 @@ main() {
     "$temp_dir/logsmith-connector" /usr/local/bin/logsmith-connector.new
   mv -f /usr/local/bin/logsmith-connector.new /usr/local/bin/logsmith-connector
 
-  if ! id -u logsmith-connector >/dev/null 2>&1; then
-    useradd --system --user-group --no-create-home \
-      --home-dir /nonexistent --shell /usr/sbin/nologin logsmith-connector
-  fi
+  ensure_service_account
 
   env_path="$temp_dir/logsmith-connector.env"
   unit_path="$temp_dir/logsmith-connector.service"
