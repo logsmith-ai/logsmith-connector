@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # Test doubles are called indirectly by main() in the sourced installer.
 
 set -euo pipefail
 
@@ -96,7 +97,7 @@ assert_rejected 'an existing service account with supplementary groups' \
   service_account_fixture 123 456 '456 999' '!' \
   /nonexistent /usr/sbin/nologin
 assert_rejected 'an existing service account with an unlocked password' \
-  service_account_fixture 123 456 456 '$6$salt$hash' \
+  service_account_fixture 123 456 456 "\$6\$salt\$hash" \
   /nonexistent /usr/sbin/nologin
 assert_rejected 'an existing service account with a login shell' \
   service_account_fixture 123 456 456 '!' \
