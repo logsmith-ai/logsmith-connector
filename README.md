@@ -35,6 +35,21 @@ tar -xzf logsmith-connector_*_linux_amd64.tar.gz
 
 Verify the download against `checksums.txt` from the same release.
 
+### Linux (systemd)
+
+For Linux `amd64` and `arm64` hosts running systemd, download the stable
+installer asset from the latest GitHub Release and run it as root:
+
+```bash
+(umask 077; tmp="$(mktemp)" || exit; trap 'rm -f -- "$tmp"' EXIT; curl --proto '=https' --proto-redir '=https' -fsSLo "$tmp" https://github.com/logsmith-ai/logsmith-connector/releases/latest/download/install.sh && sudo bash "$tmp" --server 'tunnel.logsmith.ai:8443' --token '<enrollment-token>')
+```
+
+The installer resolves the latest stable release, downloads the matching
+archive, and verifies it against that release's `checksums.txt` before
+installing and starting `logsmith-connector.service`. The bootstrap removes its
+mode-restricted temporary script on exit. Re-run the same command to upgrade the
+connector or re-enroll it with a new server or token.
+
 ### Helm (Kubernetes)
 
 The chart is published as an OCI artifact on ghcr.io:
@@ -87,6 +102,7 @@ git push origin v0.1.0
 That produces, with no external secrets (uses the built-in `GITHUB_TOKEN`):
 
 - `linux`/`darwin` × `amd64`/`arm64` binaries + `checksums.txt` on a GitHub Release
+- `install.sh` on the GitHub Release for Linux systemd installation
 - a multi-arch Docker image at `ghcr.io/logsmith-ai/logsmith-connector`
 - the Helm chart at `oci://ghcr.io/logsmith-ai/charts/logsmith-connector`
 

@@ -103,3 +103,5 @@ release:
     name: logsmith-connector
   draft: false
   prerelease: auto
+  extra_files:
+    - glob: ./install.sh
