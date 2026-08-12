@@ -75,7 +75,7 @@ jobs:
 
       - run: bash -n install.sh scripts/install_test.sh
       - run: bash scripts/install_test.sh
-      - run: shellcheck install.sh scripts/install_test.sh
+      - run: shellcheck -x install.sh scripts/install_test.sh
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser
