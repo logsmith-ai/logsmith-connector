@@ -22,6 +22,12 @@ docker run -d --name logsmith-connector \
   --server tunnel.logsmith.ai:8443 --token <enrollment-token>
 ```
 
+On macOS, keep Docker Desktop running. Use
+`host.docker.internal:<port>` when the connector needs to reach a service on
+the Mac host. To reach another container by name, start the connector with
+`--network <network>` for that container's user-defined network, then use
+`<container-name>:<port>` as the target.
+
 ### Binary
 
 Download the archive for your OS/arch from the
@@ -37,18 +43,28 @@ Verify the download against `checksums.txt` from the same release.
 
 ### Linux (systemd)
 
-For Linux `amd64` and `arm64` hosts running systemd, download the stable
-installer asset from the latest GitHub Release and run it as root:
+For Linux `amd64` and `arm64` hosts running systemd, first download the stable
+installer asset from the latest GitHub Release:
 
 ```bash
-(umask 077; tmp="$(mktemp)" || exit; trap 'rm -f -- "$tmp"' EXIT; curl --proto '=https' --proto-redir '=https' -fsSLo "$tmp" https://github.com/logsmith-ai/logsmith-connector/releases/latest/download/install.sh && sudo bash "$tmp" --server 'tunnel.logsmith.ai:8443' --token '<enrollment-token>')
+curl --proto '=https' --proto-redir '=https' -fsSLo "$HOME/logsmith-install.sh" \
+  https://github.com/logsmith-ai/logsmith-connector/releases/latest/download/install.sh
+```
+
+Inspect the downloaded script if desired, then run it as root:
+
+```bash
+sudo bash "$HOME/logsmith-install.sh" \
+  --server 'tunnel.logsmith.ai:8443' \
+  --token '<enrollment-token>'
 ```
 
 The installer resolves the latest stable release, downloads the matching
 archive, and verifies it against that release's `checksums.txt` before
-installing and starting `logsmith-connector.service`. The bootstrap removes its
-mode-restricted temporary script on exit. Re-run the same command to upgrade the
-connector or re-enroll it with a new server or token.
+installing and starting `logsmith-connector.service`. The downloaded installer
+remains at `$HOME/logsmith-install.sh`; rerun the download to replace it. Rerun
+both commands to upgrade the connector or re-enroll it with a new server or
+token.
 
 ### Helm (Kubernetes)
 

@@ -383,15 +383,16 @@ main() {
     return 1
   fi
 
-  for command in \
-    cat curl getent id install mktemp mv rm sha256sum systemctl tar uname useradd; do
-    require_command "$command"
-  done
-
+  require_command uname
   if [[ "$(uname -s)" != Linux ]]; then
     die "this installer only supports Linux"
     return 1
   fi
+
+  for command in \
+    cat curl getent id install mktemp mv rm sha256sum systemctl tar useradd; do
+    require_command "$command"
+  done
 
   if ! require_active_systemd; then
     return 1

@@ -153,6 +153,18 @@ fi
 
 test_temp_dir="$(mktemp -d)"
 trap 'rm -rf -- "$test_temp_dir"' EXIT
+unsupported_os_log="$test_temp_dir/unsupported-os.log"
+if (
+  require_command() { printf 'required:%s\n' "$1" >>"$unsupported_os_log"; }
+  is_root() { return 0; }
+  uname() { printf 'uname:%s\n' "$1" >>"$unsupported_os_log"; printf 'Darwin\n'; }
+  main --server https://logsmith.example --token secret
+) >/dev/null 2>&1; then
+  printf 'expected macOS to be rejected\n' >&2
+  exit 1
+fi
+assert_eq $'required:uname\nuname:-s' "$(cat "$unsupported_os_log")"
+
 systemd_order_log="$test_temp_dir/systemd-order.log"
 if (
   required_commands=''
@@ -186,7 +198,7 @@ if (
   printf 'expected installation to fail when systemd is offline\n' >&2
   exit 1
 fi
-assert_eq $'uname:-s\nrequired:cat curl getent id install mktemp mv rm sha256sum systemctl tar uname useradd\nsystemctl:is-system-running' \
+assert_eq $'uname:-s\nrequired:uname cat curl getent id install mktemp mv rm sha256sum systemctl tar useradd\nsystemctl:is-system-running' \
   "$(cat "$systemd_order_log")"
 
 unsafe_account_log="$test_temp_dir/unsafe-account.log"
